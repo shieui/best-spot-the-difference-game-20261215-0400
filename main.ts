@@ -29,15 +29,17 @@ if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), joi
 
 // The grader reads /output as a different user, so nothing handed in may keep a
 // restrictive mode from the copy: directories 0755, files 0644, everywhere.
-function makeWorldReadable(dir: string): void {
-  chmodSync(dir, 0o755);
+function makeWorldReadable(dir: string, isOutputRoot = false): void {
+  // /output itself is a root-owned mount point (mode 0777): chmod on it fails
+  // with EPERM in the grader, so only chmod what we created inside it.
+  if (!isOutputRoot) chmodSync(dir, 0o755);
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) makeWorldReadable(path);
     else if (entry.isFile()) chmodSync(path, 0o644);
   }
 }
-makeWorldReadable(out);
+makeWorldReadable(out, true);
 
 // Preflight the hand-in against the gate's screenshot rules before building the
 // dossier, parsing image headers from bytes (standard library only, no tools):
